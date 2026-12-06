@@ -47,8 +47,40 @@
     if (web) { const n = Date.parse(`${web[1]} ${web[2]} ${web[3]} ${web[4]} ${web[5]}`); if (Number.isFinite(n)) return n; }
     return null;
   }
+  function analyzeBlocked(text, options) {
+    const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/);
+    if(lines.length>MAX_LINES)throw new Error('Максимум 50 000 строк за один анализ.');
+    const rows=new Map(),target=canonicalIP(options.target||'');
+    let skipped=0,excluded=0,oversized=0,events=0;
+    for(const original of lines){
+      const line=original.trim();if(!line||line.startsWith('#'))continue;
+      if(line.length>16384){oversized++;continue;}
+      // A blocklist contains individual hosts, not arbitrary log mentions or CIDR networks.
+      const ip=canonicalIP(line.split('#')[0].trim());
+      if(!ip){skipped++;continue;}if(ip===target){excluded++;continue;}
+      if(!rows.has(ip)){
+        if(rows.size>=MAX_IPS)throw new Error('Найдено больше 2000 уникальных IP. Разделите файл на части.');
+        rows.set(ip,{ip,count:0,blocked:true,signal:'blocked',suspected:false,local:local(ip),failed:null,rejected:null,unknown:null,firstSeen:null,lastSeen:null,timedFailures:null,peak:null});
+      }
+      rows.get(ip).count++;events++;
+    }
+    const result=[...rows.values()].sort((a,b)=>a.ip.localeCompare(b.ip));
+    return {mode:'blocked',provenance:'user-provided-blocklist',rows:result,targetExcluded:target,threshold:null,windowMinutes:null,summary:{lines:lines.filter(l=>l.trim()).length,events,unique:result.length,blocked:result.length,duplicates:events-result.length,suspected:0,failed:null,timed:0,skipped,ambiguous:0,excluded,oversized,local:result.filter(r=>r.local).length}};
+  }
+  function geographySummary(rows, geo) {
+    const countries=new Map(),providers=new Map();let resolved=0,knownCountries=0,knownProviders=0;
+    const unique=[...new Map(rows.map(r=>[r.ip,r])).values()];
+    for(const row of unique){const data=geo.get(row.ip);if(!data)continue;resolved++;
+      if(data.country){knownCountries++;countries.set(data.country,(countries.get(data.country)||0)+1);}
+      if(data.isp){knownProviders++;providers.set(data.isp,(providers.get(data.isp)||0)+1);}
+    }
+    const rank=map=>[...map].map(([name,count])=>({name,count,percent:unique.length?Math.round(count/unique.length*1000)/10:0})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
+    return {total:unique.length,resolved,unresolved:unique.length-resolved,unknownCountry:unique.length-knownCountries,unknownProvider:unique.length-knownProviders,countries:rank(countries),providers:rank(providers)};
+  }
   function analyze(text, options = {}) {
     if (typeof text !== 'string' || text.length > MAX_TEXT) throw new Error('Максимальный размер текста — 2 МБ. Разделите файл на части.');
+    if(options.mode && !['blocked','logs'].includes(options.mode))throw new Error('Неизвестный режим анализа.');
+    if(options.mode==='blocked')return analyzeBlocked(text,options);
     const threshold = Number(options.threshold ?? 5), windowMinutes = Number(options.windowMinutes ?? 5);
     if (!Number.isInteger(threshold) || threshold<2 || threshold>10000 || !Number.isFinite(windowMinutes) || windowMinutes<1 || windowMinutes>1440) throw new Error('Порог: 2–10000 событий; окно: 1–1440 минут.');
     const lines = text.replace(/^\uFEFF/,'').split(/\r?\n/);
@@ -95,7 +127,7 @@
       const signal=peak>=threshold?'burst':row.failed>=threshold?'failures':row.count>=threshold?'repeated':'low';
       return {...row,timedFailures,peak,signal,suspected:signal==='burst'||signal==='failures'};
     }).sort((a,b)=>Number(b.suspected)-Number(a.suspected)||b.failed-a.failed||b.count-a.count||a.ip.localeCompare(b.ip));
-    return {rows:result,targetExcluded:target,summary:{lines:lines.filter(l=>l.trim()).length,events,unique:result.length,suspected:result.filter(r=>r.suspected).length,failed:result.reduce((n,r)=>n+r.failed,0),timed,skipped,ambiguous,excluded,oversized,local:result.filter(r=>r.local).length},threshold,windowMinutes};
+    return {mode:'logs',provenance:'log-heuristic',rows:result,targetExcluded:target,summary:{lines:lines.filter(l=>l.trim()).length,events,unique:result.length,suspected:result.filter(r=>r.suspected).length,failed:result.reduce((n,r)=>n+r.failed,0),timed,skipped,ambiguous,excluded,oversized,local:result.filter(r=>r.local).length},threshold,windowMinutes};
   }
   // Equirectangular schematic arcs; wrap around the antimeridian rather than across the whole map.
   function arcPaths(source, target) {
@@ -106,5 +138,5 @@
     const bend=Math.min(100,Math.hypot(tx-x,ty-y)*.25);
     return [-1000,0,1000].map(shift=>`M ${x+shift} ${y} Q ${(x+tx)/2+shift} ${(y+ty)/2-bend} ${tx+shift} ${ty}`);
   }
-  return {canonicalIP,addresses,timestamp,local,analyze,arcPaths,MAX_TEXT};
+  return {canonicalIP,addresses,timestamp,local,analyze,geographySummary,arcPaths,MAX_TEXT};
 });

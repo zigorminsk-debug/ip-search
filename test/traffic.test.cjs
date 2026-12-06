@@ -50,3 +50,19 @@ test('HTTP URI and user-agent cannot spoof the remote IP or authentication failu
 test('oversized lines are skipped and reported without parsing',()=>{
   const r=C.analyze('x'.repeat(16385)+' 8.8.8.8\n1.1.1.1');assert.equal(r.summary.oversized,1);assert.equal(r.summary.events,1);assert.equal(r.rows[0].ip,'1.1.1.1');
 });
+test('each single unique address in blocked mode is blocked without a frequency threshold',()=>{
+  const r=C.analyze('8.8.8.8\n1.1.1.1\n2001:4860:4860::8888',{mode:'blocked',threshold:NaN,windowMinutes:0});assert.equal(r.mode,'blocked');assert.equal(r.provenance,'user-provided-blocklist');assert.equal(r.summary.blocked,3);assert.equal(r.threshold,null);assert.ok(r.rows.every(row=>row.blocked&&row.signal==='blocked'&&!row.suspected));
+  assert.ok(r.rows.every(row=>row.failed===null&&row.firstSeen===null&&row.peak===null));
+});
+test('blocklist duplicate canonical addresses count only once and never imply attack volume',()=>{
+  const r=C.analyze('8.8.8.8\n::ffff:8.8.8.8\n1.1.1.1\n1.1.1.1',{mode:'blocked'});assert.equal(r.summary.blocked,2);assert.equal(r.summary.duplicates,2);assert.equal(r.summary.failed,null);assert.equal(r.rows[0].count,2);
+});
+test('blocklist rejects logs, networks and arbitrary text instead of guessing blocked hosts',()=>{
+  const r=C.analyze('# comment\n8.8.8.8/24\nsrc=1.1.1.1\nFailed password from 9.9.9.9\n8.8.8.8 # blocked export',{mode:'blocked'});assert.equal(r.summary.blocked,1);assert.equal(r.summary.skipped,3);assert.equal(r.rows[0].ip,'8.8.8.8');
+});
+test('blocklist excludes server and retains private addresses without geolocating them',()=>{
+  const r=C.analyze('::ffff:8.8.8.8\n192.168.1.1\n::1',{mode:'blocked',target:'8.8.8.8'});assert.equal(r.summary.excluded,1);assert.equal(r.summary.blocked,2);assert.equal(r.summary.local,2);
+});
+test('geography distributions count unique IPs, not duplicated entries or unknown countries',()=>{
+  const rows=[{ip:'8.8.8.8',count:100},{ip:'1.1.1.1',count:1},{ip:'9.9.9.9',count:1},{ip:'8.8.8.8',count:100}];const g=C.geographySummary(rows,new Map([['8.8.8.8',{country:'US',isp:'A'}],['1.1.1.1',{country:'AU',isp:'A'}]]));assert.equal(g.total,3);assert.equal(g.resolved,2);assert.equal(g.unknownCountry,1);assert.equal(g.providers[0].count,2);assert.equal(g.countries[0].count,1);assert.equal(g.countries[0].percent,33.3);
+});
