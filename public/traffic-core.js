@@ -47,6 +47,25 @@
     if (web) { const n = Date.parse(`${web[1]} ${web[2]} ${web[3]} ${web[4]} ${web[5]}`); if (Number.isFinite(n)) return n; }
     return null;
   }
+  function blockAddress(line) {
+    // RouterOS prints key=value tokens. Quoted comments may themselves contain
+    // address= text, so scan whole tokens rather than searching arbitrary IPs.
+    const tokens=[];let token='',quote=null,escaped=false;
+    for(const char of line){
+      if(escaped){token+=char;escaped=false;continue;}
+      if(char==='\\'){escaped=true;continue;}
+      if(!quote&&char==='#'&&!token)break;
+      if(quote){if(char===quote)quote=null;else token+=char;continue;}
+      if(char==='"'||char==="'"){quote=char;continue;}
+      if(/\s/.test(char)){if(token){tokens.push(token);token='';}}else token+=char;
+    }
+    if(quote||escaped)return null;
+    if(token)tokens.push(token);
+    const values=tokens.filter(t=>/^address=/i.test(t));
+    if(values.length)return values.length===1?canonicalIP(values[0].slice(values[0].indexOf('=')+1)):null;
+    // Keep strict host-only parsing for plain lists (do not turn CIDRs into hosts).
+    return canonicalIP(line.split('#')[0].trim());
+  }
   function analyzeBlocked(text, options) {
     const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/);
     if(lines.length>MAX_LINES)throw new Error('Максимум 50 000 строк за один анализ.');
@@ -55,8 +74,8 @@
     for(const original of lines){
       const line=original.trim();if(!line||line.startsWith('#'))continue;
       if(line.length>16384){oversized++;continue;}
-      // A blocklist contains individual hosts, not arbitrary log mentions or CIDR networks.
-      const ip=canonicalIP(line.split('#')[0].trim());
+      // Accept plain hosts or RouterOS address= fields, never arbitrary log mentions.
+      const ip=blockAddress(line);
       if(!ip){skipped++;continue;}if(ip===target){excluded++;continue;}
       if(!rows.has(ip)){
         if(rows.size>=MAX_IPS)throw new Error('Найдено больше 2000 уникальных IP. Разделите файл на части.');
@@ -138,5 +157,5 @@
     const bend=Math.min(100,Math.hypot(tx-x,ty-y)*.25);
     return [-1000,0,1000].map(shift=>`M ${x+shift} ${y} Q ${(x+tx)/2+shift} ${(y+ty)/2-bend} ${tx+shift} ${ty}`);
   }
-  return {canonicalIP,addresses,timestamp,local,analyze,geographySummary,arcPaths,MAX_TEXT};
+  return {canonicalIP,addresses,timestamp,local,blockAddress,analyze,geographySummary,arcPaths,MAX_TEXT};
 });

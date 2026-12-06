@@ -66,3 +66,20 @@ test('blocklist excludes server and retains private addresses without geolocatin
 test('geography distributions count unique IPs, not duplicated entries or unknown countries',()=>{
   const rows=[{ip:'8.8.8.8',count:100},{ip:'1.1.1.1',count:1},{ip:'9.9.9.9',count:1},{ip:'8.8.8.8',count:100}];const g=C.geographySummary(rows,new Map([['8.8.8.8',{country:'US',isp:'A'}],['1.1.1.1',{country:'AU',isp:'A'}]]));assert.equal(g.total,3);assert.equal(g.resolved,2);assert.equal(g.unknownCountry,1);assert.equal(g.providers[0].count,2);assert.equal(g.countries[0].count,1);assert.equal(g.countries[0].percent,33.3);
 });
+test('extracts the exact RouterOS address field from a MikroTik blocked row',()=>{
+  const row='0 D list=bruteforce_blacklist address=81.43.77.44 creation-time=2026-12-06 00:57:00 timeout=17h19m28s dynamic=yes';
+  const r=C.analyze(row,{mode:'blocked'});assert.equal(r.summary.blocked,1);assert.equal(r.rows[0].ip,'81.43.77.44');assert.equal(r.rows[0].blocked,true);assert.equal(r.rows[0].firstSeen,null);assert.equal(r.rows[0].failed,null);
+});
+test('RouterOS token parser ignores IPs and address= text inside quoted comments and other fields',()=>{
+  assert.equal(C.blockAddress('8.8.8.8 # address=9.9.9.9'),'8.8.8.8');
+  assert.equal(C.blockAddress('8.8.8.0/24 # address=9.9.9.9'),null);
+  assert.equal(C.blockAddress('0 D comment="address=9.9.9.9 server 1.1.1.1" list=x address="8.8.8.8" dynamic=yes'),'8.8.8.8');
+  assert.equal(C.blockAddress('add list="a b" comment="quoted \\"address=9.9.9.9\\"" address=8.8.8.8'),'8.8.8.8');
+  for(const row of ['comment="address=9.9.9.9"','src-address=1.1.1.1','address=invalid comment="1.1.1.1"','address=8.8.8.8 address=1.1.1.1','address="8.8.8.8','address=8.8.8.8 comment="unterminated'])assert.equal(C.blockAddress(row),null,row);
+});
+test('RouterOS and plain entries deduplicate, exclude the target, and support IPv6',()=>{
+  const r=C.analyze('0 D address=8.8.8.8 list=x\n8.8.8.8\nadd list=x address=2001:4860:4860:0:0:0:0:8888\n1 D address=::ffff:1.1.1.1 list=x',{mode:'blocked',target:'1.1.1.1'});assert.equal(r.summary.blocked,2);assert.equal(r.summary.duplicates,1);assert.equal(r.summary.excluded,1);assert.ok(r.rows.some(row=>row.ip==='2001:4860:4860::8888'));
+});
+test('RouterOS networks, ranges, invalid IPs and headers are skipped, never truncated to a host',()=>{
+  const r=C.analyze('Flags: D - dynamic\n# LIST ADDRESS CREATION-TIME\n0 address=8.8.8.0/24\n1 address=8.8.8.8-8.8.8.9\n2 address=999.1.1.1\n3 address=2001:db8::/64',{mode:'blocked'});assert.equal(r.summary.blocked,0);assert.equal(r.summary.skipped,5);
+});
