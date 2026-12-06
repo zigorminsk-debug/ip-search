@@ -43,3 +43,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
+      - name: Build Windows ZIP without installer
+        run: npm run dist:zip
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Black-Hat-analysis-Windows-x64-ZIP
+          path: release/Black-Hat-analysis-*-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
