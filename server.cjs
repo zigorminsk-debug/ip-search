@@ -3,6 +3,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { lookup } = require('./lib/lookup.cjs');
 const assets = { '/': ['index.html','text/html; charset=utf-8'], '/index.html': ['index.html','text/html; charset=utf-8'], '/app.js': ['app.js','text/javascript; charset=utf-8'], '/style.css': ['style.css','text/css; charset=utf-8'], '/world.svg': ['world.svg','image/svg+xml'], '/icon.svg': ['icon.svg','image/svg+xml'] };
+assets['/traffic-core.js'] = ['traffic-core.js','text/javascript; charset=utf-8'];
+assets['/traffic.js'] = ['traffic.js','text/javascript; charset=utf-8'];
 let active = 0;
 const server = http.createServer(async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -14,7 +16,7 @@ const server = http.createServer(async (req,res) => {
     if (active >= 6) { res.writeHead(429); return res.end(JSON.stringify({error:'Слишком много запросов. Повторите позже.'})); }
     active++;
     try { const data = await lookup(url.searchParams.get('ip') || ''); res.end(JSON.stringify({ data })); }
-    catch (error) { res.writeHead(error.status || 500); res.end(JSON.stringify({ error: error.message })); }
+    catch (error) { res.writeHead(error.status || 500); res.end(JSON.stringify({ error: error.message, status: error.status || 500 })); }
     finally { active--; }
     return;
   }

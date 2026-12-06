@@ -17,7 +17,7 @@ app.whenReady().then(() => {
     if (event.sender !== window?.webContents || event.senderFrame !== window.webContents.mainFrame) return { error: 'Доступ запрещён.' };
     if (busy) return { error: 'Дождитесь завершения текущего запроса.' };
     busy = true;
-    try { return { data: await lookup(ip) }; } catch (error) { return { error: error.message }; } finally { busy = false; }
+    try { return { data: await lookup(ip) }; } catch (error) { return { error: error.message, status: error.status || 500 }; } finally { busy = false; }
   });
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

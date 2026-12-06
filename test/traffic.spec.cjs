@@ -1,0 +1,31 @@
+const {test,expect}=require('@playwright/test');
+const target='9.9.9.9';
+const log=Array.from({length:5},(_,i)=>`2026-12-06T12:00:0${i}Z sshd: Failed password for root from 8.8.8.8 port 50000 ssh2`).concat(Array(6).fill('1.1.1.1'),['192.168.1.1']).join('\n');
+async function analyze(page){await page.goto('/#traffic');await page.locator('#traffic-text').fill(log);await page.locator('#traffic-analyze').click();}
+function geo(ip){return {ip,type:'IPv4',country:ip==='8.8.8.8'?'United States':'Australia',countryCode:'US',isp:'Test provider',latitude:ip===target?50:37,longitude:ip===target?30:-122,fetchedAt:'2026-12-06T12:00:00Z'};}
+test('local analysis never calls network, separates repeats and failed logins',async({page})=>{
+  let requests=0;page.on('request',req=>{if(req.url().includes('/api/'))requests++;});await analyze(page);await expect(page.locator('#traffic-table-body tr')).toHaveCount(3);await expect(page.locator('#traffic-table-body')).toContainText('Частые отказы');await expect(page.locator('#traffic-table-body')).toContainText('Повторы IP');expect(requests).toBe(0);
+  await page.locator('#traffic-only-suspected').check();await expect(page.locator('#traffic-table-body tr')).toHaveCount(1);await expect(page.locator('#traffic-table-body')).toContainText('8.8.8.8');
+});
+test('TXT import, UTF-16 BOM, invalid file and editing clears stale analysis',async({page})=>{
+  await page.goto('/#traffic');const text='8.8.8.8\r\n8.8.8.8\r\n::ffff:1.1.1.1';await page.locator('#traffic-file').setInputFiles({name:'Блокнот.txt',mimeType:'text/plain',buffer:Buffer.concat([Buffer.from([255,254]),Buffer.from(text,'utf16le')])});await expect(page.locator('#traffic-table-body tr')).toHaveCount(2);await expect(page.locator('#traffic-file-info')).toContainText('UTF-16LE');await page.locator('#traffic-text').fill('1.1.1.1');await expect(page.locator('#traffic-results')).toBeHidden();await page.locator('#traffic-file').setInputFiles({name:'binary.exe',mimeType:'application/octet-stream',buffer:Buffer.from('test')});await expect(page.locator('#traffic-error')).toContainText('.txt');
+});
+test('server geolocation and source-to-server arrows use only unique public IPs',async({page})=>{
+  const requests=[];await page.route('**/api/lookup?*',route=>{const url=new URL(route.request().url()),ip=url.searchParams.get('ip');requests.push(ip);expect([...url.searchParams.keys()]).toEqual(['ip']);return route.fulfill({json:{data:geo(ip)}});});await analyze(page);await page.locator('#traffic-target').fill(target);await page.locator('#traffic-geolocate').click();await expect(page.locator('#traffic-progress')).toContainText('Готово.',{timeout:15000});expect(requests).toEqual([target,'8.8.8.8','1.1.1.1']);await expect(page.locator('#traffic-map-svg g path')).toHaveCount(6);await expect(page.locator('#traffic-map-count')).toContainText('2 / 2 с координатами');await expect(page.locator('#traffic-table-body')).toContainText('Test provider');
+  const dl=page.waitForEvent('download');await page.locator('#traffic-export').click();const stream=await(await dl).createReadStream();let data='';for await(const chunk of stream)data+=chunk;const report=JSON.parse(data);expect(report.sources).toHaveLength(3);expect(report.destination.ip).toBe(target);expect(data).not.toContain('sshd:');
+});
+test('manual private-server coordinates avoid API request for target and API errors preserve local analysis',async({page})=>{
+  const requests=[];await page.route('**/api/lookup?*',route=>{requests.push(new URL(route.request().url()).searchParams.get('ip'));return route.fulfill({status:429,json:{error:'Сервис временно ограничил запросы',status:429}});});await analyze(page);await page.locator('#traffic-target').fill('192.168.1.1');await page.locator('#traffic-lat').fill('53.9');await page.locator('#traffic-lon').fill('27.56');await page.locator('#traffic-geolocate').click();await expect(page.locator('#traffic-progress')).toContainText('лимит API');expect(requests).toEqual(['8.8.8.8']);await expect(page.locator('#traffic-table-body tr')).toHaveCount(2);await expect(page.locator('#traffic-summary')).toContainText('исключено строк сервера: 1');await expect(page.locator('#traffic-map-svg g text')).toHaveText('Ваш сервер');
+});
+test('cancel prevents further geolocation requests and preserves partial report',async({page})=>{
+  let requests=0,release;await page.route('**/api/lookup?*',async route=>{requests++;await new Promise(resolve=>release=resolve);await route.fulfill({json:{data:geo('8.8.8.8')}});});await analyze(page);await page.locator('#traffic-lat').fill('50');await page.locator('#traffic-lon').fill('30');await page.locator('#traffic-geolocate').click();await expect.poll(()=>requests).toBe(1);await page.locator('#traffic-cancel').click();release();await expect(page.locator('#traffic-progress')).toContainText('Остановлено');await expect(page.locator('#traffic-geolocate')).toBeEnabled();expect(requests).toBe(1);
+});
+test('clear removes imported sensitive content and reports',async({page})=>{
+  await analyze(page);await page.locator('#traffic-clear').click();await expect(page.locator('#traffic-text')).toHaveValue('');await expect(page.locator('#traffic-results')).toBeHidden();expect(await page.evaluate(()=>Object.keys(localStorage).some(k=>/traffic|logs/i.test(k)))).toBe(false);
+});
+test('malicious imported text is not rendered as markup and mobile has no page overflow',async({page})=>{
+  await page.setViewportSize({width:390,height:844});await page.goto('/#traffic');await page.locator('#traffic-text').fill('<img src=x onerror=alert(1)>\n8.8.8.8');await page.locator('#traffic-analyze').click();await expect(page.locator('#traffic-table-body tr')).toHaveCount(1);await expect(page.locator('#traffic-table-body img')).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test('privacy settings deletion also clears the live log analysis',async({page})=>{
+  await analyze(page);await page.locator('[data-view="settings"]').click();await page.locator('#delete-data').click();await page.locator('#confirm-ok').click();await page.locator('[data-view="traffic"]').click();await expect(page.locator('#traffic-text')).toHaveValue('');await expect(page.locator('#traffic-results')).toBeHidden();
+});

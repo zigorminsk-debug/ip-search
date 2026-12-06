@@ -105,7 +105,7 @@ $('#export-button').addEventListener('click',()=>{
   const blob=new Blob([JSON.stringify(current,null,2)],{type:'application/json;charset=utf-8'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ip-atlas-${current.ip.replaceAll(':','-')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Результат экспортирован в JSON');
 });
-const viewNames={search:'Поиск IP',history:'История запросов',favorites:'Избранное',settings:'Настройки'};
+const viewNames={traffic:'Анализ атак',search:'Поиск IP',history:'История запросов',favorites:'Избранное',settings:'Настройки'};
 function switchView(name) {
   if(!viewNames[name]) name='search';
   document.querySelectorAll('.view').forEach(v=>{v.hidden=v.id!==`view-${name}`;});
@@ -140,7 +140,7 @@ $('#confirm-dialog').addEventListener('cancel',()=>{pendingConfirm=null;});
 $('#clear-history').addEventListener('click',()=>{if(!history.length){toast('История уже пуста');return;}confirmAction('Очистить историю запросов?',()=>{history=[];persist('history',history);renderList('history');updateCounts();toast('История очищена');});});
 $('#save-history').checked=saveHistory;
 $('#save-history').addEventListener('change',e=>{saveHistory=e.target.checked;persist('saveHistory',saveHistory);toast(saveHistory?'История включена':'Новые запросы не будут сохраняться');});
-$('#delete-data').addEventListener('click',()=>confirmAction('Удалить историю и избранное?',()=>{generation++;history=[];favorites=[];persist('history',history);persist('favorites',favorites);current=demo;isDemo=true;$('#ip-input').value='';render();toast('Локальные данные удалены');}));
+$('#delete-data').addEventListener('click',()=>confirmAction('Удалить историю, избранное и текущий анализ?',()=>{window.dispatchEvent(new Event('atlas:clear-sensitive'));generation++;history=[];favorites=[];persist('history',history);persist('favorites',favorites);current=demo;isDemo=true;$('#ip-input').value='';render();toast('Локальные данные удалены');}));
 if(window.atlas?.desktop) text('#mode-badge','WINDOWS APP');
 else {
   const own=$('#own-ip');own.replaceChildren();const mark=document.createElement('span');mark.innerHTML=icon('locate');own.append(mark,document.createTextNode('IP сервера'));
