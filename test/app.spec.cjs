@@ -56,3 +56,9 @@ test('larger fonts and About gallery fit desktop, minimum window and mobile widt
 test('legacy localStorage history survives the branding change',async({page})=>{
  await page.goto('/');await page.evaluate(record=>localStorage.setItem('ipatlas.history',JSON.stringify([record])),fixture);await page.reload();await page.locator('[data-view="history"]').click();await expect(page.locator('#history-list')).toContainText('1.1.1.1');
 });
+test('MikroTik export command is exact in About and beside import, including mobile',async({page})=>{
+ const command='/ip firewall address-list print terse file=bruteforce.txt where list="bruteforce_blacklist"';
+ await page.goto('/#about');await expect(page.locator('#mikrotik-export-command')).toHaveText(command);await expect(page.locator('.mikrotik-guide')).toContainText('Files');
+ await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.locator('[data-view="traffic"]').click();await page.locator('.mikrotik-inline summary').click();await expect(page.locator('.mikrotik-inline code').first()).toHaveText(command);await expect(page.locator('.mikrotik-inline pre')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
