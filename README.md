@@ -121,6 +121,8 @@ Windows-приложение с HTML/CSS/JavaScript-интерфейсом на 
 
 ## ZIP без установки
 
+[Скачать Black Hat analysis 1.4.2 — ZIP для Windows x64](https://github.com/zigorminsk-debug/ip-search/actions/runs/47686876391/artifacts/16002793015) · [Успешная сборка ZIP](https://github.com/zigorminsk-debug/ip-search/actions/runs/47686876391)
+
 Для Windows x64 доступна сборка ZIP: `Black-Hat-analysis-1.4.2-Windows-x64.zip`. Распакуйте **всю папку** в доступный для записи каталог и запустите `Black Hat analysis.exe`. Установщик и права администратора не нужны; ярлыки автоматически не создаются. Профиль, история и настройки сохраняются в AppData, как у установленной версии, а не рядом с EXE. Не запускайте одновременно установленную и ZIP-версию с одним профилем.
 
 Сборка: `npm ci`, затем `npm run dist:zip`. В GitHub Actions архив публикуется отдельным артефактом **Black-Hat-analysis-Windows-x64-ZIP**. Скачивание артефакта может содержать дополнительную ZIP-обёртку GitHub — распакуйте её, затем архив приложения.
