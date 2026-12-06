@@ -1,0 +1,70 @@
+{
+  "name": "ip-atlas-desktop",
+  "version": "1.0.0",
+  "description": "IP Atlas — страна, провайдер и информация об IP-адресах",
+  "main": "electron/main.cjs",
+  "author": "IP Atlas",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "node server.cjs",
+    "test": "node --test test/*.test.cjs",
+    "dist:win": "electron-builder --win nsis --x64",
+    "pack": "electron-builder --dir",
+    "test:ui": "playwright test --config test/playwright.config.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "app.ipatlas.desktop",
+    "productName": "IP Atlas",
+    "copyright": "Copyright © 2026 IP Atlas",
+    "artifactName": "IP-Atlas-Setup-${version}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "lib/**/*",
+      "public/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "IP Atlas",
+      "installerLanguages": [
+        "ru_RU",
+        "en_US"
+      ],
+      "language": "1049",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "public/icon.ico",
+      "uninstallerIcon": "public/icon.ico"
+    }
+  },
+  "overrides": {
+    "tar": "^8.1.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
