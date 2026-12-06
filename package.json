@@ -30,7 +30,7 @@
     "appId": "app.ipatlas.desktop",
     "productName": "Black Hat analysis",
     "copyright": "Copyright © 2026 CSL.by",
-    "artifactName": "Black-Hat-analysis-Setup-${version}.${ext}",
+    "artifactName": "Black-Hat-analysis-${version}-Windows-${arch}.${ext}",
     "directories": {
       "output": "release"
     },
@@ -65,10 +65,8 @@
       "language": "1049",
       "deleteAppDataOnUninstall": false,
       "installerIcon": "public/icon.ico",
-      "uninstallerIcon": "public/icon.ico"
-    },
-    "zip": {
-      "artifactName": "Black-Hat-analysis-${version}-Windows-x64.zip"
+      "uninstallerIcon": "public/icon.ico",
+      "artifactName": "Black-Hat-analysis-Setup-${version}.${ext}"
     }
   },
   "overrides": {
