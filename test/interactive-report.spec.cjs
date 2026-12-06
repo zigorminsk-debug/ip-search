@@ -27,3 +27,14 @@ test('exported HTML opens offline with full table, colored map, safe links, serv
  const wait=page.waitForEvent('download');await page.locator('#traffic-export-html').click();const download=await wait;expect(download.suggestedFilename()).toMatch(/\.html$/);const stream=await download.createReadStream();let html='';for await(const chunk of stream)html+=chunk;
  const offline=await context.newPage(),requests=[];offline.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});await offline.setContent(html);await expect(offline.locator('tbody tr')).toHaveCount(2);await expect(offline.locator('body')).toContainText('10.0.0.1 · Belarus');await expect(offline.locator('script,iframe')).toHaveCount(0);await expect(offline.locator('svg image')).toHaveAttribute('href',/^data:image\/svg\+xml;base64,/);await expect(offline.locator('a[href="mailto:info@csl.by"]')).toHaveCount(1);await expect(offline.locator('a[href="tel:+375293371412"]')).toHaveCount(1);await expect(offline.locator('tbody a')).toHaveCount(2);expect(requests).toEqual([]);await offline.close();
 });
+test('organization exports current value in HTML and JSON without geolocation and clears with sensitive data',async({page,context})=>{
+ const requests=[];page.on('request',r=>{if(r.url().includes('/api/lookup'))requests.push(r.url());});
+ await prepare(page);await page.locator('#traffic-target').fill('10.0.0.1');await page.locator('#traffic-analyze').click();
+ const organization='ООО «Пример» <img src=x onerror=alert(1)>';
+ await page.locator('#traffic-organization').fill(organization);
+ async function downloadText(button){const wait=page.waitForEvent('download');await page.locator(button).click();const stream=await(await wait).createReadStream();let text='';for await(const chunk of stream)text+=chunk;return text;}
+ const json=JSON.parse(await downloadText('#traffic-export'));expect(json.organization).toBe(organization);
+ const html=await downloadText('#traffic-export-html');const offline=await context.newPage();await offline.setContent(html);await expect(offline.locator('h1')).toHaveText('Black Hat analysis · Заблокированные IP адреса в результате попытки вторжения в информационную сеть предприятия.');await expect(offline.locator('.report-organization')).toHaveText('Организация: '+organization);await expect(offline.locator('.report-organization img')).toHaveCount(0);await offline.close();
+ await page.locator('#traffic-organization').fill('Другая организация');expect(JSON.parse(await downloadText('#traffic-export')).organization).toBe('Другая организация');expect(requests).toEqual([]);
+ await page.locator('#traffic-clear').click();await expect(page.locator('#traffic-organization')).toHaveValue('');
+});

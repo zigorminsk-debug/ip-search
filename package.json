@@ -1,6 +1,6 @@
 {
   "name": "black-hat-analysis",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Black Hat analysis — география заблокированных IP и анализ журналов",
   "main": "electron/main.cjs",
   "author": {

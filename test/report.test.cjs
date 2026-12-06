@@ -24,3 +24,8 @@ test('missing or invalid coordinates never become guessed links and country stay
 test('HTML report includes all rows beyond map limit and does not use log content',()=>{
  const d=data();d.sources=Array.from({length:205},(_,i)=>({ip:`8.8.${Math.floor(i/255)}.${i%255}`,blocked:true,signal:'blocked',count:1,geo:{latitude:0,longitude:0,country:'Test'}}));const html=buildHTML(d);assert.equal((html.match(/<tr><td><strong>/g)||[]).length,205);assert.ok(html.includes('все 205 источников'));assert.ok(!html.includes('sshd:'));
 });
+test('blocked report caption and optional organization are escaped; logs keep a distinct caption',()=>{
+ const d=data();d.organization='ООО «Тест» <img src=x onerror=alert(1)>';
+ const html=buildHTML(d);assert.ok(html.includes('Black Hat analysis · Заблокированные IP адреса в результате попытки вторжения в информационную сеть предприятия.'));assert.ok(html.includes('Организация:</strong> ООО «Тест» &lt;img'));assert.ok(!html.includes('<img src=x'));
+ d.organization='  ';assert.ok(!buildHTML(d).includes('class="report-organization"'));d.mode='logs';assert.ok(buildHTML(d).includes('Black Hat analysis · Эвристический анализ журнала входов'));assert.ok(!buildHTML(d).includes('Заблокированные IP адреса в результате'));
+});
