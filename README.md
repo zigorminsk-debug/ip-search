@@ -120,15 +120,15 @@ Windows-приложение с HTML/CSS/JavaScript-интерфейсом на 
 
 ## Установщик из GitHub Actions
 
-[Скачать Black Hat analysis 1.4.2: Windows x64](https://github.com/zigorminsk-debug/ip-search/actions/runs/47684784900/artifacts/16002785879) · [Успешная сборка](https://github.com/zigorminsk-debug/ip-search/actions/runs/47684784900)
+[Скачать Black Hat analysis 1.4.3: Windows x64](https://github.com/zigorminsk-debug/ip-search/actions/runs/47690698453/artifacts/16005595575) · [Успешная сборка](https://github.com/zigorminsk-debug/ip-search/actions/runs/47690698453)
 
-Версия 1.4.2 успешно собрана через GitHub Actions. Распакуйте скачанный ZIP и запустите `Black-Hat-analysis-Setup-1.4.2.exe`. Для установленного приложения Node.js не нужен. Для скачивания артефакта может понадобиться вход в GitHub. Эта сборка хранится до 5 января 2027 года; новые сборки сохраняются на 30 дней.
+Версия 1.4.3 успешно собрана через GitHub Actions. Распакуйте скачанный ZIP и запустите `Black-Hat-analysis-Setup-1.4.3.exe`. Для установленного приложения Node.js не нужен. Для скачивания артефакта может понадобиться вход в GitHub. Эта сборка хранится до 5 января 2027 года; новые сборки сохраняются на 30 дней.
 
 ## ZIP без установки
 
-[Скачать Black Hat analysis 1.4.2 — ZIP для Windows x64](https://github.com/zigorminsk-debug/ip-search/actions/runs/47686876391/artifacts/16002793015) · [Успешная сборка ZIP](https://github.com/zigorminsk-debug/ip-search/actions/runs/47686876391)
+[Скачать Black Hat analysis 1.4.3 — ZIP для Windows x64](https://github.com/zigorminsk-debug/ip-search/actions/runs/47690698453/artifacts/16004603064) · [Успешная сборка ZIP](https://github.com/zigorminsk-debug/ip-search/actions/runs/47690698453)
 
-Для Windows x64 доступна сборка ZIP: `Black-Hat-analysis-1.4.2-Windows-x64.zip`. Распакуйте **всю папку** в доступный для записи каталог и запустите `Black Hat analysis.exe`. Установщик и права администратора не нужны; ярлыки автоматически не создаются. Профиль, история и настройки сохраняются в AppData, как у установленной версии, а не рядом с EXE. Не запускайте одновременно установленную и ZIP-версию с одним профилем.
+Для Windows x64 доступна сборка ZIP: `Black-Hat-analysis-1.4.3-Windows-x64.zip`. Распакуйте **всю папку** в доступный для записи каталог и запустите `Black Hat analysis.exe`. Установщик и права администратора не нужны; ярлыки автоматически не создаются. Профиль, история и настройки сохраняются в AppData, как у установленной версии, а не рядом с EXE. Не запускайте одновременно установленную и ZIP-версию с одним профилем.
 
 Сборка: `npm ci`, затем `npm run dist:zip`. В GitHub Actions архив публикуется отдельным артефактом **Black-Hat-analysis-Windows-x64-ZIP**. Скачивание артефакта может содержать дополнительную ZIP-обёртку GitHub — распакуйте её, затем архив приложения.
 
@@ -143,7 +143,7 @@ Windows-приложение с HTML/CSS/JavaScript-интерфейсом на 
 3. Скрипт установит зависимости, выполнит тесты логики и соберёт установщик.
 4. При успешной сборке откроется папка `release` с файлом:
 
-   **`Black-Hat-analysis-Setup-1.4.2.exe`**
+   **`Black-Hat-analysis-Setup-1.4.3.exe`**
 
 Либо из PowerShell в папке проекта:
 
@@ -164,7 +164,7 @@ npm run dist:win
 
 Задача выполняет тесты логики, браузерные тесты и сборку. Запускается автоматически при push в `main` и `arena/0df343a3-ip-search`, а также при публикации тега вида `v*`. Установщик сохраняется в артефактах на 30 дней. Публикация GitHub Releases явно отключена (`--publish never`); автоматического обновления приложения нет.
 
-**Статус:** установщик 1.4.2 успешно собран на `windows-latest` в GitHub Actions: [run #47684784900](https://github.com/zigorminsk-debug/ip-search/actions/runs/47684784900). В этом же запуске прошли **42 теста логики и 32 браузерных сценария**. Упаковка и выгрузка артефакта проверены; интерактивная установка, обновление прежней установки и запуск готового `.exe` вручную не проверялись.
+**Статус:** установщик 1.4.3 успешно собран на `windows-latest` в GitHub Actions: [run #47690698453](https://github.com/zigorminsk-debug/ip-search/actions/runs/47690698453). В этом же запуске прошли **43 теста логики и 33 браузерных сценария**. Упаковка и выгрузка артефакта проверены; интерактивная установка, обновление прежней установки и запуск готового `.exe` вручную не проверялись.
 
 ## Запуск из исходников
 
