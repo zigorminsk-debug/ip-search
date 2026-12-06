@@ -62,3 +62,8 @@ test('MikroTik export command is exact in About and beside import, including mob
  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.locator('[data-view="traffic"]').click();await page.locator('.mikrotik-inline summary').click();await expect(page.locator('.mikrotik-inline code').first()).toHaveText(command);await expect(page.locator('.mikrotik-inline pre')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+test('user-selected gold shield appears in branding and About gallery',async({page})=>{
+ await page.goto('/#about');await expect(page.locator('.icon-option.selected')).toHaveCount(1);await expect(page.locator('.icon-option.selected')).toContainText('02 · Золотой щит ✓');await expect(page.locator('.icon-chooser-heading')).toContainText('ВЫБРАНА № 02');await expect(page.locator('.brand img')).toHaveAttribute('src','icon.svg');
+ expect(await page.locator('.brand img').evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
+ await page.locator('.icon-option.selected button').click();await expect(page.locator('#icon-preview-title')).toHaveText('02 · Золотой щит');await expect(page.locator('#icon-preview')).toContainText('Текущая иконка приложения — № 02');
+});

@@ -1,6 +1,6 @@
 {
   "name": "black-hat-analysis",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Black Hat analysis — география заблокированных IP и анализ журналов",
   "main": "electron/main.cjs",
   "author": {
@@ -17,7 +17,8 @@
     "dist:win": "electron-builder --win nsis --x64 --publish never",
     "pack": "electron-builder --dir",
     "test:ui": "playwright test --config test/playwright.config.cjs",
-    "icons:generate": "node scripts/generate-icon-options.cjs"
+    "icons:generate": "node scripts/generate-icon-options.cjs",
+    "icon:build": "node scripts/build-app-icon.cjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

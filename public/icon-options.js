@@ -1,4 +1,4 @@
-/* Ten original SVG proposals. Nothing is installed or selected automatically. */
+/* Ten original SVG proposals. The user selected option 02, installed as public/icon.svg, icon.png and icon.ico. */
 (function(root){const items=[
  {id:'01',file:'01-radar-hat.svg',title:'Радар',description:'Чёрная шляпа и бирюзовые кольца наблюдения.'},
  {id:'02',file:'02-gold-shield.svg',title:'Золотой щит',description:'Защита сервера, графит и золотой акцент.'},
