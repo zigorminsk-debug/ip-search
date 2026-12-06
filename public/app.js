@@ -103,9 +103,9 @@ $('#favorite-button').addEventListener('click',()=>{
 $('#export-button').addEventListener('click',()=>{
   if(isDemo){toast('Сначала выполните поиск, чтобы экспортировать актуальные данные.');return;}
   const blob=new Blob([JSON.stringify(current,null,2)],{type:'application/json;charset=utf-8'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ip-atlas-${current.ip.replaceAll(':','-')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Результат экспортирован в JSON');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`black-hat-analysis-${current.ip.replaceAll(':','-')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Результат экспортирован в JSON');
 });
-const viewNames={traffic:'Анализ атак',search:'Поиск IP',history:'История запросов',favorites:'Избранное',settings:'Настройки'};
+const viewNames={about:'О программе',traffic:'Анализ атак',search:'Поиск IP',history:'История запросов',favorites:'Избранное',settings:'Настройки'};
 function switchView(name) {
   if(!viewNames[name]) name='search';
   document.querySelectorAll('.view').forEach(v=>{v.hidden=v.id!==`view-${name}`;});
@@ -148,3 +148,5 @@ else {
   $('#mode-badge').title='Веб-предпросмотр. Внешний API может быть недоступен из этой среды.';
 }
 render();switchView(location.hash.slice(1));
+
+if(window.atlas?.onNavigate)window.atlas.onNavigate(view=>{if(viewNames[view])location.hash=view;});

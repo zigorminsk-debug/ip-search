@@ -1,2 +1,2 @@
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('atlas', { lookup: ip => ipcRenderer.invoke('lookup', ip), openExternal: url => ipcRenderer.invoke('open-external', url), desktop: true });
+contextBridge.exposeInMainWorld('atlas', { lookup: ip => ipcRenderer.invoke('lookup', ip), openExternal: url => ipcRenderer.invoke('open-external', url), onNavigate: callback => { const listener=(_event,view)=>{if(['search','traffic','about'].includes(view))callback(view);};ipcRenderer.on('navigate',listener);return ()=>ipcRenderer.removeListener('navigate',listener); }, desktop: true });

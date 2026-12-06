@@ -12,7 +12,7 @@ test('search, favorite, history, persistence and JSON export',async({page})=>{
   await mockLookup(page);await page.goto('/');await page.locator('#ip-input').fill('1.1.1.1');await page.locator('#search-button').click();
   await expect(page.locator('#result-ip')).toHaveText('1.1.1.1');await expect(page.locator('#demo-notice')).toBeHidden();await expect(page.locator('#result-isp')).toHaveText('Cloudflare, Inc.');await expect(page.locator('#history-count')).toHaveText('1');
   await page.locator('#favorite-button').click();await expect(page.locator('#favorite-count')).toHaveText('1');await expect(page.locator('#favorite-button')).toHaveAttribute('aria-pressed','true');
-  const downloadPromise=page.waitForEvent('download');await page.locator('#export-button').click();const download=await downloadPromise;expect(download.suggestedFilename()).toBe('ip-atlas-1.1.1.1.json');
+  const downloadPromise=page.waitForEvent('download');await page.locator('#export-button').click();const download=await downloadPromise;expect(download.suggestedFilename()).toBe('black-hat-analysis-1.1.1.1.json');
   const stream=await download.createReadStream();let body='';for await(const chunk of stream)body+=chunk;expect(JSON.parse(body).ip).toBe('1.1.1.1');
   await page.reload();await page.locator('[data-view="favorites"]').click();await expect(page.locator('#favorites-list .saved-row')).toHaveCount(1);await page.getByRole('button',{name:'Открыть',exact:true}).click();await expect(page.locator('#result-ip')).toHaveText('1.1.1.1');await expect(page.locator('#result-state')).toHaveText('Готово');
   await page.locator('[data-view="history"]').click();await page.locator('#clear-history').click();await page.locator('#confirm-ok').click();await expect(page.locator('#history-count')).toHaveText('0');
@@ -38,4 +38,21 @@ test('IPv6 and missing fields display without inventing a location',async({page}
 });
 test('own-IP preview button uses the empty-IP server endpoint',async({page})=>{
   let ip=null;await page.route('**/api/lookup?*',route=>{ip=new URL(route.request().url()).searchParams.get('ip');return route.fulfill({json:{data:fixture}});});await page.goto('/');await expect(page.locator('#own-ip')).toHaveText('IP сервера');await page.locator('#own-ip').click();await expect(page.locator('#result-ip')).toHaveText('1.1.1.1');expect(ip).toBe('');
+});
+test('renamed product has an About screen, F1 and ten working icon previews',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/');await expect(page).toHaveTitle(/Black Hat analysis/);
+ await page.locator('[data-view="about"]').click();await expect(page.locator('#view-about')).toBeVisible();await expect(page.locator('#breadcrumb-title')).toHaveText('О программе');await expect(page.locator('.icon-option')).toHaveCount(10);
+ for(const image of await page.locator('.icon-option img').all())expect(await image.evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
+ await page.locator('.icon-preview-button').nth(7).click();await expect(page.locator('#icon-preview')).toBeVisible();await expect(page.locator('#icon-preview-title')).toHaveText('08 · Монограмма BH');await page.keyboard.press('Escape');await expect(page.locator('#icon-preview')).toBeHidden();
+ await page.locator('[data-view="search"]').click();await page.keyboard.press('F1');await expect(page.locator('#view-about')).toBeVisible();expect(errors).toEqual([]);
+});
+test('larger fonts and About gallery fit desktop, minimum window and mobile widths',async({page})=>{
+ for(const width of [1440,1024,920,390]){
+  await page.setViewportSize({width,height:980});await page.goto('/#about');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.locator('[data-view="search"]').click();expect(await page.locator('#ip-input').evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
+test('legacy localStorage history survives the branding change',async({page})=>{
+ await page.goto('/');await page.evaluate(record=>localStorage.setItem('ipatlas.history',JSON.stringify([record])),fixture);await page.reload();await page.locator('[data-view="history"]').click();await expect(page.locator('#history-list')).toContainText('1.1.1.1');
 });

@@ -38,7 +38,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: IP-Atlas-Windows-x64
+          name: Black-Hat-analysis-Windows-x64
           path: release/*Setup*.exe
           if-no-files-found: error
           retention-days: 30

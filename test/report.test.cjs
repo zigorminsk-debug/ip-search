@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const Links=require('../public/atlas-links.js');
 const {buildHTML}=require('../public/html-report.js');
-const data=()=>({application:'IP Atlas 1.3.0',mode:'blocked',generatedAt:'2026-12-06T12:00:00Z',execution:{phase:'stopped',done:1,total:2,failed:0},disclaimer:'Данные из списка',summary:{unique:2},geography:{total:2,resolved:1,unknownCountry:1,countries:[{name:'Australia',count:1,percent:50}],providers:[]},destination:{ip:'9.9.9.9',country:'Belarus',latitude:53.9,longitude:27.56},sources:[{ip:'1.1.1.1',blocked:true,signal:'blocked',count:1,geo:{country:'Australia',isp:'Provider',latitude:-27,longitude:153}},{ip:'192.168.1.1',blocked:true,signal:'blocked',count:1,geo:null}]});
+const data=()=>({application:'Black Hat analysis 1.4.0',mode:'blocked',generatedAt:'2026-12-06T12:00:00Z',execution:{phase:'stopped',done:1,total:2,failed:0},disclaimer:'Данные из списка',summary:{unique:2},geography:{total:2,resolved:1,unknownCountry:1,countries:[{name:'Australia',count:1,percent:50}],providers:[]},destination:{ip:'9.9.9.9',country:'Belarus',latitude:53.9,longitude:27.56},sources:[{ip:'1.1.1.1',blocked:true,signal:'blocked',count:1,geo:{country:'Australia',isp:'Provider',latitude:-27,longitude:153}},{ip:'192.168.1.1',blocked:true,signal:'blocked',count:1,geo:null}]});
 test('Google Maps URLs are built only from valid numeric coordinates',()=>{
  assert.equal(Links.googleMapsURL(53.9,27.56),'https://www.google.com/maps/search/?api=1&query=53.9%2C27.56');
  for(const [lat,lon] of [[null,0],['53',0],[NaN,0],[Infinity,0],[91,0],[0,-181]])assert.equal(Links.googleMapsURL(lat,lon),null);
