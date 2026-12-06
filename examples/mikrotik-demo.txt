@@ -1,0 +1,4 @@
+# УЧЕБНЫЕ СТРОКИ RouterOS. Не реальные блокировки этих адресов.
+0 D list=bruteforce_blacklist address=8.8.8.8 creation-time=2026-12-06 00:57:00 timeout=17h19m28s dynamic=yes
+1 D list=bruteforce_blacklist address=1.1.1.1 creation-time=2026-12-06 00:58:00 timeout=17h20m28s dynamic=yes
+2 D list=bruteforce_blacklist address=2001:4860:4860::8888 creation-time=2026-12-06 00:59:00 dynamic=yes

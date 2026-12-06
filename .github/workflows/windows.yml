@@ -1,0 +1,45 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main', 'arena/473d31ff-ip-search']
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install chromium
+      - run: npm run test:ui
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          npm run dist:win 2>&1 | Tee-Object -FilePath installer-build.log
+          $buildExitCode = $LASTEXITCODE
+          if ($buildExitCode -ne 0) {
+            $message = (Get-Content installer-build.log -Tail 60) -join "`n"
+            $message = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows installer build failed::$message"
+            exit $buildExitCode
+          }
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: IP-Atlas-Windows-x64
+          path: release/*Setup*.exe
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

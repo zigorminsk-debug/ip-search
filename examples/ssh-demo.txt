@@ -1,0 +1,14 @@
+# УЧЕБНЫЙ ПРИМЕР. Эти синтетические строки не описывают настоящие атаки.
+# IP публичных DNS-сервисов используются только для иллюстрации геолокации.
+2026-12-06T12:00:00Z sshd: Failed password for root from 8.8.8.8 port 50000 ssh2
+2026-12-06T12:00:10Z sshd: Failed password for root from 8.8.8.8 port 50001 ssh2
+2026-12-06T12:00:20Z sshd: Failed password for root from 8.8.8.8 port 50002 ssh2
+2026-12-06T12:00:30Z sshd: Failed password for root from 8.8.8.8 port 50003 ssh2
+2026-12-06T12:00:40Z sshd: Failed password for root from 8.8.8.8 port 50004 ssh2
+1.1.1.1
+1.1.1.1
+1.1.1.1
+1.1.1.1
+1.1.1.1
+2001:4860:4860::8888
+192.168.1.1
