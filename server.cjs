@@ -5,6 +5,7 @@ const { lookup } = require('./lib/lookup.cjs');
 const assets = { '/': ['index.html','text/html; charset=utf-8'], '/index.html': ['index.html','text/html; charset=utf-8'], '/app.js': ['app.js','text/javascript; charset=utf-8'], '/style.css': ['style.css','text/css; charset=utf-8'], '/world.svg': ['world.svg','image/svg+xml'], '/icon.svg': ['icon.svg','image/svg+xml'] };
 assets['/traffic-core.js'] = ['traffic-core.js','text/javascript; charset=utf-8'];
 assets['/traffic.js'] = ['traffic.js','text/javascript; charset=utf-8'];
+for(const file of ['atlas-links.js','world-map.js','html-report.js','interactive-map.js','external-links.js'])assets['/'+file]=[file,'text/javascript; charset=utf-8'];
 let active = 0;
 const server = http.createServer(async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff');

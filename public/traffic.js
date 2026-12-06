@@ -3,6 +3,14 @@
   const C = window.TrafficCore, q = s => document.querySelector(s), svgNS = 'http://www.w3.org/2000/svg';
   let report = null, destination = null, geo = new Map(), errors = new Map(), running = false, runId = 0, page = 0, fileReadId = 0;
   const pageSize = 50;
+  let execution={phase:'idle',done:0,total:0,failed:0};
+  function setTask(phase,done=execution.done,total=execution.total,failed=execution.failed){
+    execution={phase,done,total,failed};const names={idle:'Ожидание',reading:'Чтение файла',ready:'Локальный анализ готов',running:'Геолокация',complete:'Порция завершена',stopped:'Остановлено',limited:'Лимит API',error:'Ошибка'};
+    const percent=total?Math.min(100,Math.floor(done/total*100)):phase==='complete'?100:0;
+    q('#traffic-progress-label').textContent=`${names[phase]} · ${done}/${total} · ошибок: ${failed}`;q('#traffic-progress-percent').textContent=`${percent}%`;
+    const bar=q('#traffic-progress-bar');if(phase==='reading')bar.removeAttribute('value');else bar.value=percent;
+    q('#traffic-statusbar').dataset.phase=phase;
+  }
   const signals = {blocked:'Заблокирован (по списку)',burst:'Частые отказы',failures:'Повторные отказы',repeated:'Повторы IP',low:'Мало данных'};
   function el(tag, cls, text) { const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node; }
   function sv(tag, attrs = {}, title) { const node=document.createElementNS(svgNS,tag);Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,String(v)));if(title){const t=document.createElementNS(svgNS,'title');t.textContent=title;node.append(t);}return node; }
@@ -12,18 +20,18 @@
   function options() { return {mode:q('#traffic-mode').value,threshold:Number(q('#traffic-threshold').value),windowMinutes:Number(q('#traffic-window').value),target:q('#traffic-target').value.trim()}; }
   function setRunning(value) {
     running=value;
-    ['#traffic-mode','#traffic-text','#traffic-file','#traffic-demo','#traffic-threshold','#traffic-window','#traffic-analyze','#traffic-target','#traffic-lat','#traffic-lon','#traffic-geolocate'].forEach(s=>{q(s).disabled=value;});
-    q('#traffic-cancel').hidden=!value;q('#traffic-export').disabled=value;
+    ['#traffic-mode','#traffic-text','#traffic-file','#traffic-demo','#traffic-threshold','#traffic-window','#traffic-analyze','#traffic-target','#traffic-lat','#traffic-lon','#traffic-server-country','#traffic-geolocate'].forEach(s=>{q(s).disabled=value;});
+    q('#traffic-cancel').hidden=!value;q('#traffic-export').disabled=value;q('#traffic-export-html').disabled=value||!report;
     q('#traffic-threshold').disabled=value||blocked();q('#traffic-window').disabled=value||blocked();
   }
-  function cancel() { runId++;setRunning(false);progress('Остановлено. Текущий запрос может завершиться, новые не отправляются. Полученные ранее результаты сохранены.'); }
+  function cancel() { runId++;setRunning(false);setTask('stopped');progress('Остановлено. Текущий запрос может завершиться, новые не отправляются. Полученные ранее результаты сохранены.'); }
   function reset() {
     cancel();fileReadId++;errors.clear();report=null;destination=null;geo.clear();errors.clear();page=0;
     q('#traffic-text').value='';q('#traffic-file').value='';q('#traffic-file-info').textContent='Данные очищены. Файл не выбран.';
-    q('#traffic-target').value='';q('#traffic-lat').value='';q('#traffic-lon').value='';q('#traffic-filter').value='';q('#traffic-only-suspected').checked=false;
-    q('#traffic-results').hidden=true;q('#traffic-countries').replaceChildren();q('#traffic-providers').replaceChildren();q('#traffic-coverage').textContent='';q('#traffic-stats').replaceChildren();q('#traffic-table-body').replaceChildren();clearMap();problem('');
+    q('#traffic-target').value='';q('#traffic-lat').value='';q('#traffic-lon').value='';q('#traffic-server-country').value='';q('#traffic-filter').value='';q('#traffic-only-suspected').checked=false;
+    q('#traffic-results').hidden=true;q('#traffic-countries').replaceChildren();q('#traffic-providers').replaceChildren();q('#traffic-coverage').textContent='';q('#traffic-stats').replaceChildren();q('#traffic-table-body').replaceChildren();clearMap();problem('');q('#traffic-export-html').disabled=true;setTask('idle',0,0,0);window.dispatchEvent(new Event('atlas:reset-map'));
   }
-  function clearMap() { const svg=q('#traffic-map-svg');svg.querySelectorAll('defs,g').forEach(n=>n.remove());q('#traffic-map-empty').hidden=false;q('#traffic-map-empty').textContent='Укажите сервер и определите страны — появятся направления.';q('#traffic-map-count').textContent='Нет геоданных'; }
+  function clearMap() { q('#traffic-server-summary').replaceChildren();q('#traffic-server-summary').hidden=true; const svg=q('#traffic-map-svg');svg.querySelectorAll('defs,g').forEach(n=>n.remove());q('#traffic-map-empty').hidden=false;q('#traffic-map-empty').textContent='Укажите сервер и определите страны — появятся направления.';q('#traffic-map-count').textContent='Нет геоданных'; }
   function analyze() {
     if(running)return false;
     problem('');
@@ -32,11 +40,11 @@
       if(!text.trim())throw new Error('Загрузите файл или вставьте список IP / журнал событий.');
       if(q('#traffic-target').value.trim() && !C.canonicalIP(q('#traffic-target').value.trim()))throw new Error('Некорректный IP сервера. Укажите IPv4 / IPv6 или оставьте IP пустым и задайте координаты.');
       report=C.analyze(text,options());page=0;destination=null;
-      q('#traffic-results').hidden=false;renderStats();renderTable();clearMap();
+      q('#traffic-results').hidden=false;renderStats();renderTable();clearMap();setTask('ready',report.summary.events,report.summary.events,0);q('#traffic-export-html').disabled=false;window.dispatchEvent(new Event('atlas:reset-map'));
       progress('Анализ выполнен локально. Для карты укажите сервер и нажмите «Определить страны и направления».');
       if(!report.rows.length)progress('IP-источники не найдены. Проверьте формат; неоднозначные строки с несколькими IP не учитываются.');
       return true;
-    } catch(e) {report=null;destination=null;q('#traffic-results').hidden=true;clearMap();problem(e.message);return false;}
+    } catch(e) {report=null;destination=null;q('#traffic-results').hidden=true;clearMap();problem(e.message);setTask('error',0,0,0);q('#traffic-export-html').disabled=true;return false;}
   }
   function renderStats() {
     if(!report)return;
@@ -97,6 +105,7 @@
       assessment.append(el('small','',row.blocked?'Источник: загруженный список блокировок':row.signal==='burst'?`Пик: ${row.peak} отказов за ${report.windowMinutes} мин.`:row.signal==='failures'?`По всему фрагменту; пик с датами: ${row.peak}`:'Брутфорс по этим данным не подтверждён'));
       const country=el('td'),data=geo.get(row.ip);
       country.append(el('strong','',data?.country||'—'),el('small','',data?.isp||(row.local?'Геолокация недоступна':errors.get(row.ip)||'Ещё не определено')));
+      if(located(data)){const maps=el('a','node-map-link','Google Maps ↗');maps.href=window.AtlasLinks.googleMapsURL(data.latitude,data.longitude);maps.target='_blank';maps.rel='noopener noreferrer';maps.dataset.external='';country.append(maps);}
       if(data && !located(data))country.append(el('small','','Нет координат в API — не показан на карте'));
       const time=el('td');time.append(el('span','',row.blocked?'В списке не указано':formatTime(row.firstSeen)));if(row.lastSeen!==row.firstSeen)time.append(el('small','',`до ${formatTime(row.lastSeen)}`));
       tr.append(ipCell,counts,assessment,country,time);body.append(tr);
@@ -108,21 +117,24 @@
   function renderMap() {
     clearMap();if(!report)return;
     const svg=q('#traffic-map-svg'),defs=sv('defs'),group=sv('g');
-    const colors={high:'#df6271',medium:'#d3a04c',low:'#73a99f'};
+    const colors={high:'#cf385b',medium:'#c38018',low:'#208b7c'};
     Object.entries(colors).forEach(([key,color])=>{const marker=sv('marker',{id:`traffic-arrow-${key}`,viewBox:'0 0 10 10',refX:16,refY:5,markerWidth:10,markerHeight:10,orient:'auto',markerUnits:'userSpaceOnUse'});marker.append(sv('path',{d:'M 0 0 L 10 5 L 0 10 z',fill:color}));defs.append(marker);});
     svg.append(defs,group);
-    const available=filteredRows().filter(r=>located(geo.get(r.ip)) && r.ip!==destination?.ip);
-    const mapped=available.slice(0,200);
+    const available=filteredRows().filter(r=>located(geo.get(r.ip)) && r.ip!==destination?.ip),mapped=available.slice(0,200);
+    function mapAnchor(data,label){return sv('a',{href:window.AtlasLinks.googleMapsURL(data.latitude,data.longitude),target:'_blank',rel:'noopener noreferrer','data-external':'',tabindex:0,'aria-label':`${label}. Открыть Google Maps`},`${label} · ${data.latitude}, ${data.longitude}. Нажмите для Google Maps`);}
     if(destination){
       const tx=(destination.longitude+180)/360*1000,ty=(90-destination.latitude)/180*500;
       mapped.forEach(row=>{
         const data=geo.get(row.ip),key=row.blocked||row.suspected?'high':row.signal==='repeated'?'medium':'low';
-        C.arcPaths(data,destination).forEach(d=>group.append(sv('path',{d,fill:'none',stroke:colors[key],'stroke-width':row.blocked?2:Math.min(4,1+Math.log2(row.count+1)*.4),opacity:.65,'marker-end':`url(#traffic-arrow-${key})`},`${row.ip} → ${destination.ip || 'сервер'} · ${row.blocked?'по списку блокировок':`${row.count} строк`} · ${signals[row.signal]}`)));
+        C.arcPaths(data,destination).forEach(d=>group.append(sv('path',{d,fill:'none',stroke:colors[key],'stroke-width':row.blocked?2:Math.min(4,1+Math.log2(row.count+1)*.4),opacity:.8,'marker-end':`url(#traffic-arrow-${key})`},`${row.ip} → ${destination.ip || 'сервер'} · ${row.blocked?'по списку блокировок':`${row.count} строк`} · ${signals[row.signal]}`)));
       });
-      group.append(sv('circle',{cx:tx,cy:ty,r:12,fill:'#5265e9',opacity:.15}),sv('circle',{cx:tx,cy:ty,r:5,fill:'#5265e9',stroke:'#fff','stroke-width':2},`Ваш сервер: ${destination.ip || 'координаты вручную'}`));
-      const label=sv('text',{x:Math.max(55,Math.min(940,tx)),y:Math.max(16,ty-18),'text-anchor':'middle',fill:'#5265e9','font-size':13,'font-weight':600});label.textContent='Ваш сервер';group.append(label);
+      const serverName=window.AtlasReport.serverLabel(destination),serverLink=mapAnchor(destination,`Ваш сервер: ${serverName}`);
+      group.append(sv('circle',{cx:tx,cy:ty,r:13,fill:'#3d4fd9',opacity:.18}));serverLink.append(sv('circle',{cx:tx,cy:ty,r:6,fill:'#3d4fd9',stroke:'#fff','stroke-width':2}));group.append(serverLink);
+      const labelX=Math.max(190,Math.min(810,tx)),label=sv('text',{x:labelX,y:Math.max(20,ty-48),'text-anchor':'middle',fill:'#263d85','font-size':12,'font-weight':600,'class':'server-map-label'});
+      ['Ваш сервер',destination.ip||'IP не указан',destination.country||'Страна не определена'].forEach((value,i)=>{const span=sv('tspan',{x:labelX,dy:i?15:0});span.textContent=value;label.append(span);});group.append(label);
+      const summary=q('#traffic-server-summary'),description=el('strong','',`Ваш сервер: ${serverName}`),link=el('a','','Google Maps ↗');link.href=window.AtlasLinks.googleMapsURL(destination.latitude,destination.longitude);link.target='_blank';link.rel='noopener noreferrer';link.dataset.external='';summary.append(description,link);summary.hidden=false;
     }
-    mapped.forEach(row=>{const d=geo.get(row.ip),key=row.blocked||row.suspected?'high':row.signal==='repeated'?'medium':'low';group.append(sv('circle',{cx:(d.longitude+180)/360*1000,cy:(90-d.latitude)/180*500,r:3.5,fill:colors[key],stroke:'#fff','stroke-width':1,tabindex:0},`${row.ip} · ${d.country||'страна неизвестна'} · ${row.blocked?'по списку блокировок':`${row.count} строк, ${row.failed} отказов`} · ${signals[row.signal]}`));});
+    mapped.forEach(row=>{const d=geo.get(row.ip),key=row.blocked||row.suspected?'high':row.signal==='repeated'?'medium':'low';const a=mapAnchor(d,`${row.ip} · ${d.country||'страна неизвестна'} · ${d.isp||'провайдер неизвестен'} · ${signals[row.signal]}`);a.dataset.nodeIp=row.ip;a.append(sv('circle',{cx:(d.longitude+180)/360*1000,cy:(90-d.latitude)/180*500,r:4.5,fill:colors[key],stroke:'#fff','stroke-width':1.3}));group.append(a);});
     q('#traffic-map-empty').hidden=Boolean(destination || mapped.length);
     q('#traffic-map-count').textContent=`Источников на карте: ${mapped.length} / ${available.length} с координатами${destination?' · → сервер':' · без назначения'}`;
   }
@@ -156,28 +168,29 @@
     const pending=publicRows.filter(r=>!geo.has(r.ip));
     const selected=[...pending.filter(r=>!errors.has(r.ip)),...pending.filter(r=>errors.has(r.ip))].slice(0,50);
     let completed=0,failed=0,stoppedByLimit=false;
+    const targetPending=Boolean(target&&!hasManual&&!geo.has(target)),total=selected.length+Number(targetPending);let processed=0;setTask('running',0,total,0);
     try {
-      if(hasManual)destination={ip:target||'',latitude,longitude,manual:true};
-      else if(target) {progress('Определяем местоположение сервера…');const data=geo.get(target)||await throttledGeo(target,id);if(id!==runId)return;if(!located(data))throw new Error('У сервера нет координат в API. Укажите их вручную.');geo.set(target,data);destination={...data,manual:false};}
+      if(hasManual)destination={ip:target||'',latitude,longitude,country:q('#traffic-server-country').value.trim()||geo.get(target)?.country||'',manual:true};
+      else if(target) {progress('Определяем местоположение сервера…');const data=geo.get(target)||await throttledGeo(target,id);if(id!==runId)return;if(!located(data))throw new Error('У сервера нет координат в API. Укажите их вручную.');geo.set(target,data);destination={...data,manual:false};if(targetPending){processed++;setTask('running',processed,total,failed);}}
       renderMap();
       for(const row of selected){
         if(id!==runId)return;
         progress(`Геолокация ${completed+1}/${selected.length}: ${row.ip}. Ошибок: ${failed}. Можно остановить.`);
         if(!geo.has(row.ip)){
           try{const data=await throttledGeo(row.ip,id);if(id!==runId)return;geo.set(row.ip,data);errors.delete(row.ip);}
-          catch(e){if(id!==runId)return;failed++;errors.set(row.ip,e.message);if(e.status===429||/ограничил запросы/i.test(e.message)){stoppedByLimit=true;completed++;break;}}
+          catch(e){if(id!==runId)return;failed++;errors.set(row.ip,e.message);if(e.status===429||/ограничил запросы/i.test(e.message)){stoppedByLimit=true;completed++;processed++;setTask('limited',processed,total,failed);break;}}
         }
-        completed++;renderTable();renderMap();renderStats();
+        completed++;processed++;setTask('running',processed,total,failed);renderTable();renderMap();renderStats();
       }
       if(id!==runId)return;
       const found=report.rows.filter(r=>located(geo.get(r.ip))).length;const remaining=publicRows.filter(r=>!geo.has(r.ip)).length;
-      renderTable();renderMap();renderStats();progress(`${stoppedByLimit?'Остановлено: лимит API. Подождите минуту.':'Готово.'} Обработано ${completed}/${selected.length}; с координатами ${found}; ошибок ${failed}. Не определено публичных IP: ${remaining}. Повторное нажатие обрабатывает следующие 50, не повторяя успешные запросы. Локальные IP не отправляются.`);
-    }catch(e){if(id===runId){problem(e.message);progress('Геолокация не завершена. Локальный анализ сохранён.');}}
+      renderTable();renderMap();renderStats();setTask(stoppedByLimit?'limited':'complete',processed,total,failed);progress(`${stoppedByLimit?'Остановлено: лимит API. Подождите минуту.':'Готово.'} Обработано ${completed}/${selected.length}; с координатами ${found}; ошибок ${failed}. Не определено публичных IP: ${remaining}. Повторное нажатие обрабатывает следующие 50, не повторяя успешные запросы. Локальные IP не отправляются.`);
+    }catch(e){if(id===runId){if(targetPending&&processed===0)processed++;setTask('error',processed,total,failed+1);problem(e.message);progress('Геолокация не завершена. Локальный анализ сохранён.');}}
     finally{if(id===runId)setRunning(false);}
   }
   async function readFile(file) {
     if(running||!file)return;
-    const id=++fileReadId;problem('');
+    const id=++fileReadId;problem('');setTask('reading',0,0,0);
     try{
       if(!/\.(txt|log)$/i.test(file.name))throw new Error('Выберите текстовый файл .txt или .log.');
       if(file.size>C.MAX_TEXT)throw new Error('Файл больше 2 МБ. Разделите его на части в Блокноте.');
@@ -188,7 +201,7 @@
       if(id!==fileReadId)return;
       if(content.includes('\0'))throw new Error('Файл содержит бинарные данные. Сохраните его в Блокноте как UTF-8.');
       q('#traffic-text').value=content;q('#traffic-file-info').textContent=`${file.name} · ${file.size.toLocaleString('ru-RU')} байт · ${encoding}`;geo.clear();errors.clear();analyze();
-    }catch(e){if(id===fileReadId)problem(e.message);}
+    }catch(e){if(id===fileReadId){problem(e.message);setTask('error',0,0,0);}}
     finally{q('#traffic-file').value='';}
   }
   q('#traffic-file').addEventListener('change',e=>readFile(e.target.files[0]));
@@ -196,19 +209,18 @@
   q('#traffic-analyze').addEventListener('click',analyze);q('#traffic-clear').addEventListener('click',reset);q('#traffic-geolocate').addEventListener('click',geolocate);q('#traffic-cancel').addEventListener('click',cancel);
   q('#traffic-filter').addEventListener('input',()=>{page=0;renderTable();renderMap();});q('#traffic-only-suspected').addEventListener('change',()=>{page=0;renderTable();renderMap();});
   q('#traffic-prev').addEventListener('click',()=>{page--;renderTable();});q('#traffic-next').addEventListener('click',()=>{page++;renderTable();});
-  ['#traffic-text','#traffic-threshold','#traffic-window'].forEach(selector=>q(selector).addEventListener('input',()=>{fileReadId++;errors.clear();report=null;destination=null;q('#traffic-results').hidden=true;clearMap();}));
-  ['#traffic-target','#traffic-lat','#traffic-lon'].forEach(selector=>q(selector).addEventListener('input',()=>{destination=null;clearMap();progress('Параметры сервера изменены. Нажмите «Определить страны и направления», чтобы пересчитать отчёт и карту.');}));
+  ['#traffic-text','#traffic-threshold','#traffic-window'].forEach(selector=>q(selector).addEventListener('input',()=>{fileReadId++;errors.clear();report=null;destination=null;q('#traffic-results').hidden=true;clearMap();setTask('idle',0,0,0);q('#traffic-export-html').disabled=true;}));
+  ['#traffic-target','#traffic-lat','#traffic-lon','#traffic-server-country'].forEach(selector=>q(selector).addEventListener('input',()=>{destination=null;clearMap();progress('Параметры сервера изменены. Нажмите «Определить страны и направления», чтобы пересчитать отчёт и карту.');}));
   q('#traffic-demo').addEventListener('click',()=>{
     const lines=[];for(let i=0;i<8;i++)lines.push(`2026-12-06T12:00:${String(i*5).padStart(2,'0')}Z sshd[100]: Failed password for root from 8.8.8.8 port ${50000+i} ssh2`);
     for(let i=0;i<6;i++)lines.push('1.1.1.1');lines.push('2001:4860:4860::8888','192.168.1.8','2026-12-06T12:01:00Z sshd: Accepted publickey for admin from 9.9.9.9 port 50001 ssh2');
     geo.clear();q('#traffic-text').value=blocked()?['8.8.8.8','1.1.1.1','2001:4860:4860::8888','192.168.1.8'].join('\n'):lines.join('\n');q('#traffic-file-info').textContent='УЧЕБНЫЙ ПРИМЕР: публичные DNS-адреса используются только для демонстрации. Это не реальные атакующие.';analyze();
   });
-  q('#traffic-export').addEventListener('click',()=>{
-    if(!report||running)return;
-    const data={application:'IP Atlas 1.2.1',mode:report.mode,provenance:report.provenance,geography:C.geographySummary(report.rows,geo),generatedAt:new Date().toISOString(),disclaimer:report.mode==='blocked'?'Статус блокировки указан пользователем в загруженном списке. Число попыток, время и тип атаки не определяются. Геолокация приблизительная.':'Эвристическая оценка строк журнала, не доказательство атаки. Геолокация приблизительная. Реальные маршруты не определяются.',threshold:report.threshold,windowMinutes:report.windowMinutes,excludedTarget:report.targetExcluded||null,destination,summary:report.summary,sources:report.rows.map(r=>({...r,geo:geo.get(r.ip)||null,geoError:errors.get(r.ip)||null}))};
-    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'})),a=el('a');a.href=url;a.download=`ip-atlas-analysis-${new Date().toISOString().slice(0,10)}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Отчёт сохранён в JSON. Исходный текст журнала в него не включён.');
-  });
-  q('#traffic-mode').addEventListener('change',()=>{fileReadId++;report=null;destination=null;page=0;q('#traffic-only-suspected').checked=false;q('#traffic-results').hidden=true;q('#traffic-table-body').replaceChildren();clearMap();problem('');applyMode();progress('Режим изменён. Повторите анализ данных.');});
-  applyMode();
+  function exportData(){return {application:'IP Atlas 1.3.0',mode:report.mode,provenance:report.provenance,execution:{...execution},geography:C.geographySummary(report.rows,geo),generatedAt:new Date().toISOString(),disclaimer:report.mode==='blocked'?'Статус блокировки указан пользователем в загруженном списке. Число попыток, время и тип атаки не определяются. Геолокация приблизительная.':'Эвристическая оценка строк журнала, не доказательство атаки. Геолокация приблизительная.',threshold:report.threshold,windowMinutes:report.windowMinutes,excludedTarget:report.targetExcluded||null,destination,summary:report.summary,sources:report.rows.map(r=>({...r,geo:geo.get(r.ip)||null,geoError:errors.get(r.ip)||null}))};}
+  function downloadReport(content,extension,type){const url=URL.createObjectURL(new Blob([content],{type})),a=el('a');a.href=url;a.download=`ip-atlas-analysis-${new Date().toISOString().slice(0,10)}.${extension}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  q('#traffic-export').addEventListener('click',()=>{if(!report||running)return;downloadReport(JSON.stringify(exportData(),null,2),'json','application/json;charset=utf-8');toast('Отчёт JSON сохранён. Исходный текст журнала не включён.');});
+  q('#traffic-export-html').addEventListener('click',()=>{if(!report||running)return;downloadReport(window.AtlasReport.buildHTML(exportData()),'html','text/html;charset=utf-8');toast('Кликабельный HTML-отчёт сохранён: все источники, карта, Google Maps и контакты. Файл содержит IP — передавайте его только доверенным получателям.');});
+  q('#traffic-mode').addEventListener('change',()=>{fileReadId++;report=null;destination=null;page=0;q('#traffic-only-suspected').checked=false;q('#traffic-results').hidden=true;q('#traffic-table-body').replaceChildren();clearMap();problem('');applyMode();setTask('idle',0,0,0);q('#traffic-export-html').disabled=true;progress('Режим изменён. Повторите анализ данных.');});
+  applyMode();setTask('idle',0,0,0);
   window.addEventListener('atlas:clear-sensitive',reset);
 })();

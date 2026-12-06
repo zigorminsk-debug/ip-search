@@ -2,7 +2,7 @@ name: Windows installer
 on:
   workflow_dispatch:
   push:
-    branches: ['main', 'arena/473d31ff-ip-search']
+    branches: ['main', 'arena/0df343a3-ip-search']
     tags: ['v*']
 permissions:
   contents: read

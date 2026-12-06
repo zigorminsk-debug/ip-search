@@ -1,9 +1,13 @@
 {
   "name": "ip-atlas-desktop",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "IP Atlas — страна, провайдер и информация об IP-адресах",
   "main": "electron/main.cjs",
-  "author": "IP Atlas",
+  "author": {
+    "name": "CSL.by",
+    "url": "https://csl.by/",
+    "email": "info@csl.by"
+  },
   "license": "MIT",
   "private": true,
   "scripts": {
