@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Инструкция: защита серверов от шифровальщиков и инъекций (продакшн)</title>
+<style>
+:root{--bg:#0f1419;--panel:#1a2230;--fg:#e6edf3;--muted:#9aa7b4;--accent:#4fb286;--danger:#e5534b;--warn:#d29922;--code:#0b0f14;--border:#2a3340}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--fg);line-height:1.6}
+header{padding:32px 24px 24px;background:linear-gradient(135deg,#13202e,#0f1419);border-bottom:1px solid var(--border)}
+header h1{margin:0 0 8px;font-size:28px}
+header p{margin:4px 0;color:var(--muted)}
+.wrap{display:flex;align-items:flex-start;gap:24px;max-width:1180px;margin:0 auto;padding:24px}
+nav.toc{position:sticky;top:16px;flex:0 0 260px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;font-size:14px;max-height:92vh;overflow:auto}
+nav.toc h4{margin:0 0 10px;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;font-size:12px}
+nav.toc ol{margin:0;padding-left:18px}
+nav.toc a{color:var(--muted);text-decoration:none}
+nav.toc a:hover{color:var(--fg)}
+main{flex:1 1 auto;min-width:0}
+section{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:24px 28px;margin-bottom:22px}
+h2{margin-top:0;font-size:22px;border-left:4px solid var(--accent);padding-left:12px}
+h3{margin:22px 0 8px;font-size:17px;color:#cfe3da}
+p{margin:10px 0}
+ul,ol{margin:10px 0;padding-left:22px}
+li{margin:5px 0}
+code.inline{background:#0b0f14;border:1px solid var(--border);border-radius:5px;padding:1px 6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:#9fe0c4}
+pre.code{position:relative;background:var(--code);border:1px solid var(--border);border-radius:10px;padding:16px 16px 14px;margin:12px 0;overflow:auto;font-size:13px;line-height:1.5}
+pre.code code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;color:#d7e2ec}
+pre.code .copy{position:absolute;top:8px;right:8px;background:#22303f;color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+pre.code .copy:hover{background:#2c3e50}
+.note{border-left:4px solid var(--warn);background:#241f12;padding:10px 14px;border-radius:8px;margin:12px 0;color:#f0dca0}
+.danger{border-left:4px solid var(--danger);background:#2a1715;padding:10px 14px;border-radius:8px;margin:12px 0;color:#f3b6b1}
+.ok{border-left:4px solid var(--accent);background:#10231b;padding:10px 14px;border-radius:8px;margin:12px 0;color:#bfe8d6}
+.diagram{background:#0b0f14;border:1px solid var(--border);border-radius:10px;padding:16px;font-family:ui-monospace,monospace;font-size:13px;white-space:pre;overflow:auto;color:#9fe0c4}
+.check{list-style:none;padding-left:0}
+.check li{position:relative;padding-left:30px;margin:8px 0}
+.check li:before{content:"±0";position:absolute;left:0;top:0;font-size:18px;color:var(--accent)}
+.tag{display:inline-block;background:#10231b;color:#9fe0c4;border:1px solid var(--border);border-radius:6px;padding:1px 8px;font-size:12px;margin-right:6px}
+footer{padding:20px 24px 40px;color:var(--muted);font-size:13px;text-align:center}
+a{color:var(--accent)}
+@media(max-width:880px){.wrap{flex-direction:column}nav.toc{position:static;flex:none;width:100%}}
+</style></head><body>
+<header>
+<h1>Инструкция по защите серверов от вымогательского ПО и инъекций</h1>
+<p>Расширенная версия с реализацией под продакшн. Каждый пункт содержит готовые команды и конфиги.</p>
+<p class="tag">Defense in depth</p><p class="tag">Ransomware</p><p class="tag">SQLi / XSS / Command Injection</p>
+<p>Адаптируйте под свой стек (ОС, СУБД, язык, облако). Документ носит рекомендательный характер.</p>
+</header>
+<div class="wrap">
+<nav class="toc"><h4>Содержание</h4><ol>
+<li><a href="#s1">Защита от шифровальщиков</a>
+  <ol>
+    <li><a href="#s11">Резервное копирование</a></li>
+    <li><a href="#s12">Обновления и патчи</a></li>
+    <li><a href="#s13">Доступ и привилегии</a></li>
+    <li><a href="#s14">Сегментация сети</a></li>
+    <li><a href="#s15">Фишинг и макросы</a></li>
+    <li><a href="#s16">Обнаружение на хосте (EDR/HIDS)</a></li>
+  </ol></li>
+<li><a href="#s2">Защита от инъекций</a>
+  <ol>
+    <li><a href="#s21">Параметризованные запросы</a></li>
+    <li><a href="#s22">Валидация и санитизация</a></li>
+    <li><a href="#s23">Безопасность командной строки</a></li>
+    <li><a href="#s24">Конфигурация БД и приложения</a></li>
+    <li><a href="#s25">WAF и фильтрация периметра</a></li>
+    <li><a href="#s26">Аудит кода в CI</a></li>
+  </ol></li>
+<li><a href="#s3">Мониторинг и реагирование</a></li>
+<li><a href="#s4">Чек-лист</a></li>
+</ol></nav>
+<main>
+<section id="s1"><h2>1. Защита от вирусов-шифровальщиков (ransomware)</h2>
+<div class="diagram">Интернет
+   │
+   ▼
+[ Брандмауэр / WAF ]          ← фильтрация трафика, блокировка IP
+   │
+   ▼
+[ Сегментация сети ]          ← изоляция web / app / db / mgmt
+   │
+   ▼
+[ ОС: обновления, права, HIDS ]   ← минимум привилегий, мониторинг
+   │
+   ▼
+[ Приложение: безопасный код ]    ← параметризованные запросы, валидация
+   │
+   ▼
+[ Данные: бэкапы, шифрование ]    ← последний рубеж восстановления</div>
+<h3 id="s11">1.1 Резервное копирование — главный рубеж</h3>
+<p>Без рабочих бэкапов восстановление после шифровальщика невозможно.
+Придерживайтесь правила <b>3-2-1</b>: 3 копии, 2 разных носителя, 1 копия вне площадки.
+Критично: хотя бы одна копия <b>immutable</b> (нельзя удалить/перезаписать из-под учётки сервера)
+и одна <b>offline</b> (до неё нет сетевого доступа с прод-хостов).</p>
+<p>Пример на <code class="inline">restic</code> с S3-бэкендом и включённым Object Lock (immutable):</p>
+<pre class="code"><button class="copy">Копировать</button><code># Инициализация репозитория (S3-бакет с Object Lock = неизменяемость)
+export RESTIC_REPOSITORY="s3:s3.amazonaws.com/backups-bucket"
+export RESTIC_PASSWORD="&lt;&lt;длинный секрет из менеджера секретов&gt;&gt;"
+restic init
+
+# Ежедневный бэкап с меткой и исключением кэша
+restic backup /srv/app --exclude=/srv/app/cache --tag daily
+
+# Политика хранения (grandfather-father-son)
+restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 12 \
+              --keep-yearly 2 --prune
+
+# Проверка целостности (кворум-проверка чанков)
+restic check
+
+# ВОССТАНОВЛЕНИЕ — тестируйте ежемесячно, не только бэкап!
+restic restore latest --target /restore-test-$(date +%F)</code></pre>
+<p>Offline-копия по модели <b>pull</b> (сервер не может писать в offline-хранилище, только читать):</p>
+<pre class="code"><button class="copy">Копировать</button><code># На ИЗОЛИРОВАННОМ хосте (air-gapped), сервер недоступен для записи в эту копию
+rsync -a --delete backup@server:/srv/backups/ /offline/backups/</code></pre>
+<div class="note">Тест восстановления обязателен. Бэкап, который не проверен на восстановлении, не считается бэкапом.</div>
+<h3 id="s12">1.2 Обновления и патчи</h3>
+<p>Шифровальщики массово используют известные RCE (VPN, Exchange, RDP, уязвимые сервисы).
+Включите автообновление критических патчей и ведите мониторинг CVE.</p>
+<p>Debian/Ubuntu — <code class="inline">unattended-upgrades</code>:</p>
+<pre class="code"><button class="copy">Копировать</button><code># /etc/apt/apt.conf.d/50unattended-upgrades (ключевые строки)
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-security";
+    "${distro_id}ESM:${distro_codename}";
+};
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "03:00";
+Unattended-Upgrade::Mail "admin@example.com";
+
+# Включить сервис
+sudo systemctl enable --now unattended-upgrades
+
+# Что доступно к обновлению прямо сейчас
+apt list --upgradable 2&gt;/dev/null | grep -i security</code></pre>
+<p>Мониторинг уязвимостей в зависимостях (запустите в CI или cron):</p>
+<pre class="code"><button class="copy">Копировать</button><code># Сканирование образа/файловой системы на известные CVE
+grype dir:/srv/app          # или: grype your-image:latest
+trivy fs /srv/app
+
+# Node-зависимости
+npm audit --audit-level=high</code></pre>
+<div class="note">Регламент экстренного патчинга: критический RCE — патч за 24–72 часа. Подпишитесь на advisories вендора.</div>
+<h3 id="s13">1.3 Контроль доступа и привилегий</h3>
+<p>Основной вектор шифровальщиков — скомпрометированные учётные данные и RDP.
+Включите MFA, закройте прямой доступ из интернета, примените принцип наименьших привилегий.</p>
+<p>SSH: только ключи + TOTP, root выключен, пароли выключены:</p>
+<pre class="code"><button class="copy">Копировать</button><code># /etc/ssh/sshd_config
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey,keyboard-interactive
+
+# PAM: добавить в /etc/pam.d/sshd
+# auth required pam_google_authenticator.so
+
+sudo sshd -t &amp;&amp; sudo systemctl reload sshd</code></pre>
+<p>Доступ только через VPN (например, WireGuard), фаервол запрещает 22/3389 из интернета. fail2ban против брутфорса:</p>
+<pre class="code"><button class="copy">Копировать</button><code># /etc/fail2ban/jail.local
+[sshd]
+enabled  = true
+maxretry = 3
+bantime  = 1h
+findtime = 10m
+
+[nginx-http-auth]
+enabled = true
+
+sudo systemctl enable --now fail2ban
+sudo fail2ban-client status sshd</code></pre>
+<p>Списки уже заблокированных IP можно импортировать из вашего периметра (см. примеры в репозитории <code class="inline">examples/mikrotik-demo.txt</code>, <code class="inline">examples/ssh-demo.txt</code>) и подать в фаервол/WAF — это и есть подход «Анализ атак → блокировка» в IP Atlas.</p>
+<h3 id="s14">1.4 Сегментация сети</h3>
+<p>Если один хост заражён, он не должен видеть остальные. База данных недоступна из публичного
+сегмента; между хостами запрещён lateral movement (SMB/RPC/WinRM), кроме управляющего.</p>
+<pre class="code"><button class="copy">Копировать</button><code># nftables: изолировать БД и разрешить SSH только из VPN-подсети
+sudo nft add table inet filter
+sudo nft add chain inet filter input '{ type filter hook input priority 0; }'
+sudo nft add rule inet filter input iif "lo" accept
+sudo nft add rule inet filter input ct state established,related accept
+# SSH только из VPN-подсети
+sudo nft add rule inet filter input ip saddr 10.10.20.0/24 tcp dport 22 accept
+# БД (5432/3306) НЕ доступна вообще извне
+sudo nft add rule inet filter input tcp dport 5432 drop
+sudo nft add rule inet filter input tcp dport 3306 drop
+# всё остальное из публичного интерфейса — запрет
+sudo nft add rule inet filter input iifname "eth0" drop</code></pre>
+<div class="note">Разделяйте web / app / db / management на разные подсети (VLAN). App-слой обращается к БД, интернет — нет.</div>
+<h3 id="s15">1.5 Защита от фишинга и макросов</h3>
+<p>Блокируйте опасные вложения на почте и макросы Office по умолчанию:</p>
+<pre class="code"><button class="copy">Копировать</button><code># /etc/postfix/header_checks  (затем: postmap, main.cf -&gt; header_checks = regexp:/etc/postfix/header_checks)
+/name=".*\.(exe|js|vbs|scr|ps1|bat|cmd|jar|hta)"$/  REJECT Blocked dangerous attachment
+/name=".*\.docm"/                            REJECT Blocked macro-enabled document</code></pre>
+<p>Office-макросы: через GPO/Intune — <b>Block macros from the internet</b> (VBA Macro Notification Settings = Block). DNS-фильтрация и EDR на рабочих местах админов.</p>
+<h3 id="s16">1.6 Обнаружение на хосте (EDR/HIDS)</h3>
+<p>Ставьте EDR (или минимум антивирус с проактивной защитой) и мониторьте подозрительные паттерны:
+массовое переименование/шифрование файлов, <code class="inline">vssadmin delete shadows</code>, остановка служб бэкапа.</p>
+<p>Пример правила Wazuh на удаление теневых копий:</p>
+<pre class="code"><button class="copy">Копировать</button><code>&lt;rule id="100100" level="12"&gt;
+  &lt;if_sigraph&gt;vssadmin delete shadows&lt;/if_sigraph&gt;
+  &lt;description&gt;Ransomware: попытка удаления теневых копий (shadow copies)&lt;/description&gt;
+&lt;/rule&gt;
+
+# Falco: массовая запись в чужие каталоги из одного процесса
+- rule: Bulk File Write
+  desc: Process writes many files outside its own dir
+  condition: &gt;-
+    fd.type in (write) and container and
+    not proc.name in (known_writers) and
+    count(fd.name) &gt; 500 over 10s
+  output: "Bulk file write detected (proc=%proc.name)" </code></pre>
+<div class="note">Настройте алерты на изменение критических директорий и файлов конфигурации. EDR должен отправлять события в SIEM/централизованные логи.</div>
+</section><section id="s2"><h2>2. Защита от инъекций</h2>
+<p>Инъекция — когда внешние данные интерпретируются как код/команда.
+Самые частые: SQL injection, OS command injection, XSS, LDAP/NoSQL injection.
+Главное правило — никогда не собирайте запросы конкатенацией строк с данными пользователя.</p>
+<h3 id="s21">2.1 Параметризованные запросы</h3>
+<div class="danger"><b>❌ Опасно:</b><pre class="code"><button class="copy">Копировать</button><code>// Node.js + pg: конкатенация данных пользователя в SQL = SQLi
+const id = req.query.id;
+const rows = await db.query(`SELECT * FROM users WHERE id = ${id}`);</code></pre></div><div class="ok"><b>✅ Безопасно:</b><pre class="code"><button class="copy">Копировать</button><code>// ✅ Placeholders: драйвер сам экранирует и типизирует параметр
+const rows = await db.query('SELECT * FROM users WHERE id = $1', [req.query.id]);</code></pre></div>
+<p>ORM тоже требует осторожности — не используйте raw-запросы с интерполяцией:</p>
+<div class="danger"><b>❌ Опасно:</b><pre class="code"><button class="copy">Копировать</button><code>// Prisma: опасный raw с подстановкой строки
+await prisma.$queryRawUnsafe(`SELECT * FROM users WHERE id = ${req.query.id}`);</code></pre></div><div class="ok"><b>✅ Безопасно:</b><pre class="code"><button class="copy">Копировать</button><code>// Prisma: типобезопасный метод (параметры передаются безопасно)
+const id = Number(req.query.id);
+await prisma.user.findUnique({ where: { id } });</code></pre></div>
+<h3 id="s22">2.2 Валидация и санитизация входных данных</h3>
+<p>Используйте <b>whitelist</b> (белый список): разрешайте только ожидаемые значения
+(тип, диапазон, формат) и отбрасывайте всё остальное. Экранируйте вывод (защита от XSS) и ставьте CSP.</p>
+<pre class="code"><button class="copy">Копировать</button><code>// Валидация схемы входных данных (zod) — whitelist по типу/диапазону
+import { z } from 'zod';
+const IdSchema = z.coerce.number().int().positive().max(2_000_000);
+const parsed = IdSchema.safeParse(req.query.id);
+if (!parsed.success) return res.status(400).end();
+const id = parsed.data;
+
+// CSP-заголовок (Express): запрещает inline-скрипты и посторонние источники
+app.use((_req, res, next) =&gt; {
+  res.setHeader('Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'");
+  next();
+});</code></pre>
+<div class="note">При выводе в HTML используйте шаблонизатор с автоэкранированием (например, escape через <code class="inline">escape-html</code>), чтобы &lt;img src=x onerror=alert(1)&gt; выводился как текст, а не исполнялся.</div>
+<h3 id="s23">2.3 Безопасность командной строки</h3>
+<div class="danger"><b>❌ Опасно:</b><pre class="code"><button class="copy">Копировать</button><code>// ❌ exec с пользовательским вводом -&gt; OS command injection
+const { exec } = require('child_process');
+exec(`convert --resize 100 ${req.body.file}`);</code></pre></div><div class="ok"><b>✅ Безопасно:</b><pre class="code"><button class="copy">Копировать</button><code>// ✅ execFile: аргументы массивом, без оболочки; плюс whitelist имени
+const { execFile } = require('child_process');
+const allowed = new Set(['a.png', 'b.jpg']);
+if (!allowed.has(req.body.file)) return res.status(400).end();
+execFile('convert', ['--resize', '100', req.body.file], (err, stdout) =&gt; { /* ... */ });</code></pre></div>
+<h3 id="s24">2.4 Безопасная конфигурация БД и приложения</h3>
+<p>У аккаунта приложения — только необходимые права; секреты — в менеджере, не в коде; verbose-ошибки в проде выключены:</p>
+<pre class="code"><button class="copy">Копировать</button><code>-- Создать роль ТОЛЬКО для чтения, без DROP/FILE/SUPER
+CREATE ROLE app_ro LOGIN PASSWORD '&lt;&lt;из менеджера секретов&gt;&gt;';
+GRANT CONNECT ON DATABASE app TO app_ro;
+GRANT USAGE ON SCHEMA public TO app_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_ro;
+
+-- Для записи — отдельная роль с минимальным набором прав
+CREATE ROLE app_rw LOGIN PASSWORD '&lt;&lt;секрет&gt;&gt;';
+GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO app_rw;</code></pre>
+<pre class="code"><button class="copy">Копировать</button><code>// Node: секреты из окружения (инжектит оркестратор/KMS), не из репозитория
+const dbPassword = process.env.DB_PASSWORD;
+if (!dbPassword) throw new Error('DB_PASSWORD not set');
+
+// Отключить verbose-ошибки в проде (не раскрывать стек/структуру БД)
+app.set('env', 'production');
+app.use((err, _req, res, _next) =&gt; {
+  console.error(err);                 // в логи
+  res.status(500).json({ error: 'internal' });  // пользователю — без деталей
+});</code></pre>
+<h3 id="s25">2.5 WAF и фильтрация на периметре</h3>
+<p>WAF (ModSecurity + OWASP CRS) отсекает типовые паттерны SQLi/XSS до приложения. Перед ним — блокировка подозрительных IP:</p>
+<pre class="code"><button class="copy">Копировать</button><code># /etc/nginx/modsec/main.conf
+SecRuleEngine On
+Include /usr/share/modsecurity-crs/crs-setup.conf
+Include /usr/share/modsecurity-crs/rules/*.conf
+
+# В nginx подключить к локейшену приложения
+# modsecurity on;
+# modsecurity_rules_file /etc/nginx/modsec/main.conf;
+
+# Проверить, что CRS подгрузился
+nginx -t &amp;&amp; systemctl reload nginx
+curl -i 'http://localhost/?q=&lt;script&gt;alert(1)&lt;/script&gt;'   # ожидаем 403</code></pre>
+<p>Импорт заблокированных IP из периметра (роутер/MikroTik/fail2ban) в WAF/фаервол автоматизируйте по расписанию — это прямая интеграция с режимом «Заблокированные IP» из IP Atlas (<code class="inline">examples/mikrotik-demo.txt</code>).</p>
+<h3 id="s26">2.6 Аудит кода в CI</h3>
+<p>Ловите небезопасные конструкции (конкатенация SQL, eval) автоматически при каждом пуше:</p>
+<pre class="code"><button class="copy">Копировать</button><code># .github/workflows/security.yml (фрагмент)
+- name: Dependency audit
+  run: npm audit --audit-level=high
+- name: Static analysis (SAST)
+  run: npx semgrep --config auto --error
+- name: Container scan
+  run: trivy image your-image:latest</code></pre>
+<div class="note">Code review обязателен для любого кода, работающего с внешним вводом. SAST не заменяет, а дополняет ревью.</div>
+</section><section id="s3"><h2>3. Мониторинг и реагирование на инцидент</h2>
+<ol>
+<li><b>Логирование:</b> собирайте и централизуйте логи (auth, firewall, приложение, БД) через rsyslog/Vector в Loki/Elastic; агрегируйте алерты в Alertmanager/Wazuh.</li>
+<li><b>Алерты:</b> аномалии по трафику, числу входов, изменению файлов, нагрузке на БД, массовому переименованию файлов.</li>
+<li><b>План реагирования (IR):</b>
+  <ul>
+    <li>Изолировать хост: отключить от сети, <b>не выключать</b> (нужен образ/логи для расследования).</li>
+    <li>Сохранить снимок диска и логи до любых правок.</li>
+    <li>Определить вектор (фишинг / RDP / уязвимость) и закрыть его.</li>
+    <li>Восстановить из <b>проверенного</b> бэкапа (раздел 1.1), предварительно убедившись, что бэкап не заражён.</li>
+    <li>Сменить все пароли/ключи, особенно админские и сервисные.</li>
+    <li>Вернуть в прод только после контрольной проверки целостности.</li>
+  </ul>
+</li>
+</ol>
+</section><section id="s4"><h2>4. Чек-лист (закрывайте по факту)</h2>
+<ul class="check">
+<li>Резервное копирование по 3-2-1 работает и протестировано на восстановлении</li>
+<li>Есть immutable (object-lock) и offline-копия бэкапа</li>
+<li>MFA включена на VPN / SSH / админку</li>
+<li>Прямой RDP/SSH из интернета закрыт (только VPN/бастион)</li>
+<li>База данных недоступна из публичного сегмента</li>
+<li>Блокировка брутфорса по IP настроена (fail2ban / WAF)</li>
+<li>Автообновления критических патчей включены</li>
+<li>Ведётся реестр ПО и мониторинг CVE (grype/trivy/npm audit)</li>
+<li>Все SQL-запросы параметризованы (нет конкатенации с вводом)</li>
+<li>Входные данные валидируются по whitelist (zod/схема)</li>
+<li>Нет exec/eval с пользовательским вводом</li>
+<li>Установлен WAF (ModSecurity + OWASP CRS)</li>
+<li>Вывод экранируется, настроен CSP</li>
+<li>У аккаунта БД только необходимые права (без DROP/FILE/SUPER)</li>
+<li>EDR/HIDS установлен и мониторит шифрование файлов</li>
+<li>Централизованные логи и алерты настроены</li>
+<li>Есть письменный и отрепетированный план реагирования (IR)</li>
+</ul>
+</section>
+</main></div>
+<footer>
+Инструкция подготовлена как расширение базового гайда (docs/server-protection-guide.md).
+Адаптируйте под свой стек и регулярно пересматривайте. Автоматизируйте импорт заблокированных IP
+из периметра через режим «Анализ атак / Заблокированные IP» в IP Atlas.
+</footer>
+<script>
+document.querySelectorAll('pre.code').forEach(function(pre){
+  var btn=document.createElement('button');
+  btn.className='copy'; btn.textContent='Копировать';
+  btn.onclick=function(){
+    navigator.clipboard.writeText(pre.querySelector('code').innerText);
+    btn.textContent='Скопировано'; setTimeout(function(){btn.textContent='Копировать';},1500);
+  };
+  pre.appendChild(btn);
+});
+</script>
+</body></html>
